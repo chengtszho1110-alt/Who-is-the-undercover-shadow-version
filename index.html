@@ -83,6 +83,27 @@
   </style>
 </head>
 <body class="aqua-bg-pattern min-h-screen flex flex-col justify-between selection:bg-gold selection:text-abyss">
+ <!-- ==================== 設備驗證密碼遮罩 ==================== -->
+  <div id="authGate" class="fixed inset-0 z-50 bg-abyss/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-gold-card rounded-3xl w-full max-w-md p-6 space-y-4 border-gold/60 shadow-gold-strong fade-slide-up">
+      <div class="text-center space-y-1">
+        <p class="font-serifDisplay text-xs tracking-[0.2em] text-gold font-bold">AQUA BARK 海櫞</p>
+        <h2 class="font-serifDisplay text-xl font-bold text-gold-light">設備驗證 • ACCESS VERIFICATION</h2>
+        <p class="text-xs text-slate-300">請輸入驗證密碼以開啟超級大電視（關閉或重新開啟分頁需重新驗證）</p>
+      </div>
+
+      <div class="space-y-2">
+        <input id="tokenInput" type="password" autocomplete="off" placeholder="請輸入設備驗證密碼..."
+               onkeydown="if(event.key==='Enter') checkToken()"
+               class="w-full px-4 py-3 rounded-xl bg-abyss/90 border border-gold/40 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-gold transition" />
+        <p id="authError" class="hidden text-xs text-rose-400">驗證密碼錯誤，請重新輸入或檢查連結參數。</p>
+      </div>
+
+      <button onclick="checkToken()" class="btn-champagne w-full py-3 rounded-xl text-sm tracking-wider">
+        確認驗證並進入
+      </button>
+    </div>
+  </div>
 
   <!-- 背景水波紋裝飾 -->
   <div class="fixed inset-0 pointer-events-none opacity-20 z-0 overflow-hidden">
@@ -304,6 +325,91 @@
     (function initRoute() {
       const path = window.location.pathname;
       document.getElementById('routeBadge').textContent = (path && path.includes('aquaparty04')) ? path : '/aquaparty04';
+    })();
+ // ---------------- 設備驗證密碼設定（關閉分頁或重新開啟一律需重新驗證） ----------------
+    const VALID_TOKENS = ["aqua-bark-k9m4-p7x2-v8q5-07"];
+    const AUTH_STORAGE_KEY = "aquabark_token";
+
+    function getUrlParam(name) {
+      const params = new URLSearchParams(window.location.search);
+      return params.get(name);
+    }
+
+    function lockAuthGate(clearError = true) {
+      try {
+        sessionStorage.removeItem(AUTH_STORAGE_KEY);
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+      } catch (e) {}
+
+      const gate = document.getElementById("authGate");
+      const inputDom = document.getElementById("tokenInput");
+      const errDom = document.getElementById("authError");
+
+      if (gate) gate.classList.remove("hidden");
+      if (inputDom) inputDom.value = "";
+      if (errDom && clearError) errDom.classList.add("hidden");
+    }
+
+    function stripTokenFromUrl() {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("token")) {
+          url.searchParams.delete("token");
+          const nextSearch = url.searchParams.toString();
+          const nextUrl = url.pathname + (nextSearch ? "?" + nextSearch : "") + url.hash;
+          window.history.replaceState({}, document.title, nextUrl);
+        }
+      } catch (e) {}
+    }
+
+    function unlockAuthGate() {
+      const gate = document.getElementById("authGate");
+      const errDom = document.getElementById("authError");
+      if (gate) gate.classList.add("hidden");
+      if (errDom) errDom.classList.add("hidden");
+      stripTokenFromUrl();
+    }
+
+    function checkToken() {
+      const inputDom = document.getElementById("tokenInput");
+      const errDom = document.getElementById("authError");
+      const typedToken = (inputDom && inputDom.value ? inputDom.value : "").trim();
+      const urlToken = (getUrlParam("token") || "").trim();
+      const candidateToken = typedToken || urlToken;
+
+      if (VALID_TOKENS.includes(candidateToken)) {
+        unlockAuthGate();
+      } else {
+        if (errDom) errDom.classList.remove("hidden");
+      }
+    }
+
+    function initAuth() {
+      lockAuthGate(true);
+
+      const urlTk = (getUrlParam("token") || "").trim();
+      if (!urlTk) return;
+
+      if (VALID_TOKENS.includes(urlTk)) {
+        unlockAuthGate();
+      } else {
+        const errDom = document.getElementById("authError");
+        if (errDom) errDom.classList.remove("hidden");
+      }
+    }
+
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) {
+        initAuth();
+      }
+    });
+    window.addEventListener("pagehide", () => lockAuthGate(true));
+    window.addEventListener("beforeunload", () => lockAuthGate(true));
+
+    (function initRouteDisplay() {
+      const path = window.location.pathname;
+      const badge = document.getElementById('routeBadge');
+      badge.textContent = (path && path.includes('aquaparty08')) ? path : '/aquaparty08';
     })();
 
     // 全域狀態
