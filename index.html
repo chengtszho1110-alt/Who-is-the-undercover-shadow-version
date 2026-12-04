@@ -90,10 +90,10 @@
       <div class="text-xs tracking-[0.22em] text-gold/80 font-mono">AQUA BARK • DEVICE AUTH</div>
       <h2 class="font-serifDisplay text-xl font-extrabold text-gold-light">設備通行碼驗證</h2>
       <p class="text-xs text-slate-300 leading-relaxed">
-        請輸入專屬通行碼（或透過附帶 <code class="text-gold-light">?token=</code> 的連結進入）。關閉或重新開啟分頁後需重新驗證。
+        請輸入密碼
       </p>
       <div class="space-y-2.5 text-left">
-        <input id="tokenInput" type="password" autocomplete="off" placeholder="輸入設備通行碼..."
+        <input id="tokenInput" type="password" autocomplete="off" placeholder="輸入密碼..."
                onkeydown="if(event.key==='Enter') checkToken()"
                class="w-full px-4 py-3 rounded-xl bg-abyss/90 border border-gold/40 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-gold">
         <p id="authError" class="hidden text-xs text-rose-400 font-medium">
