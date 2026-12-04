@@ -84,6 +84,28 @@
 </head>
 <body class="aqua-bg-pattern min-h-screen flex flex-col justify-between selection:bg-gold selection:text-abyss">
 
+  <!-- 設備驗證遮罩層 -->
+  <div id="authGate" class="fixed inset-0 z-50 bg-abyss/95 backdrop-blur-xl flex items-center justify-center px-4">
+    <div class="w-full max-w-md glass-gold-card rounded-3xl p-6 space-y-4 text-center border-gold/50 shadow-gold-strong">
+      <div class="text-xs tracking-[0.22em] text-gold/80 font-mono">AQUA BARK • DEVICE AUTH</div>
+      <h2 class="font-serifDisplay text-xl font-extrabold text-gold-light">設備通行碼驗證</h2>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        請輸入專屬通行碼（或透過附帶 <code class="text-gold-light">?token=</code> 的連結進入）。關閉或重新開啟分頁後需重新驗證。
+      </p>
+      <div class="space-y-2.5 text-left">
+        <input id="tokenInput" type="password" autocomplete="off" placeholder="輸入設備通行碼..."
+               onkeydown="if(event.key==='Enter') checkToken()"
+               class="w-full px-4 py-3 rounded-xl bg-abyss/90 border border-gold/40 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-gold">
+        <p id="authError" class="hidden text-xs text-rose-400 font-medium">
+          通行碼無效，請檢查後再試一次。
+        </p>
+      </div>
+      <button onclick="checkToken()" class="btn-champagne w-full py-3.5 rounded-2xl text-sm sm:text-base tracking-wider">
+        驗證並進入對戰
+      </button>
+    </div>
+  </div>
+
   <!-- 背景水波紋裝飾 -->
   <div class="fixed inset-0 pointer-events-none opacity-20 z-0 overflow-hidden">
     <svg class="w-full h-full" viewBox="0 0 800 1200" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -300,6 +322,86 @@
   </footer>
 
   <script>
+    // ---------------- 設備驗證密碼設定（關閉分頁或重新開啟一律需重新驗證） ----------------
+    const VALID_TOKENS = ["aqua-bark-k9m4-p7x2-v8q5-07"];
+    const AUTH_STORAGE_KEY = "aquabark_token";
+
+    function getUrlParam(name) {
+      const params = new URLSearchParams(window.location.search);
+      return params.get(name);
+    }
+
+    function lockAuthGate(clearError = true) {
+      try {
+        sessionStorage.removeItem(AUTH_STORAGE_KEY);
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+      } catch (e) {}
+
+      const gate = document.getElementById("authGate");
+      const inputDom = document.getElementById("tokenInput");
+      const errDom = document.getElementById("authError");
+
+      if (gate) gate.classList.remove("hidden");
+      if (inputDom) inputDom.value = "";
+      if (errDom && clearError) errDom.classList.add("hidden");
+    }
+
+    function stripTokenFromUrl() {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("token")) {
+          url.searchParams.delete("token");
+          const nextSearch = url.searchParams.toString();
+          const nextUrl = url.pathname + (nextSearch ? "?" + nextSearch : "") + url.hash;
+          window.history.replaceState({}, document.title, nextUrl);
+        }
+      } catch (e) {}
+    }
+
+    function unlockAuthGate() {
+      const gate = document.getElementById("authGate");
+      const errDom = document.getElementById("authError");
+      if (gate) gate.classList.add("hidden");
+      if (errDom) errDom.classList.add("hidden");
+      stripTokenFromUrl();
+    }
+
+    function checkToken() {
+      const inputDom = document.getElementById("tokenInput");
+      const errDom = document.getElementById("authError");
+      const typedToken = (inputDom && inputDom.value ? inputDom.value : "").trim();
+      const urlToken = (getUrlParam("token") || "").trim();
+      const candidateToken = typedToken || urlToken;
+
+      if (VALID_TOKENS.includes(candidateToken)) {
+        unlockAuthGate();
+      } else {
+        if (errDom) errDom.classList.remove("hidden");
+      }
+    }
+
+    function initAuth() {
+      lockAuthGate(true);
+
+      const urlTk = (getUrlParam("token") || "").trim();
+      if (!urlTk) return;
+
+      if (VALID_TOKENS.includes(urlTk)) {
+        unlockAuthGate();
+      } else {
+        const errDom = document.getElementById("authError");
+        if (errDom) errDom.classList.remove("hidden");
+      }
+    }
+
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) {
+        initAuth();
+      }
+    });
+    window.addEventListener("pagehide", () => lockAuthGate(true));
+    window.addEventListener("beforeunload", () => lockAuthGate(true));
+
     // 路由徽章初始化
     (function initRoute() {
       const path = window.location.pathname;
@@ -829,7 +931,6 @@
         if (!isGreen) {
           const elapsedRed = performance.now() - redStartedAt;
           if (elapsedRed > gracePeriodMs) {
-            // 紅燈逾寬限期多按：犯規！繩索向對手大幅滑動，若推到底則直接判負
             playExplosion();
             if (side === 'A') {
               ropePos = Math.min(100, ropePos + 24);
@@ -970,8 +1071,6 @@
           return;
         }
 
-        // type === 'attack'
-        // 若對手剛做完假動作，攻擊者容易中假動作陷阱陷入 1 秒僵直；否則命中得分
         if (isA && feintActiveB) {
           feintActiveB = false;
           triggerStun('A', `🪤 ${state.playerA} 中了 ${state.playerB} 假動作陷阱，僵直 1 秒！`);
@@ -1149,7 +1248,6 @@
     // 5. 懸崖極限煞車 (Cliff Edge Brake)
     // =========================================================================
     function runCliffBrake() {
-      // 每位玩家有一次煞車機會：按住加速，放開後慣性滑行停穩；0..100 為懸崖位置（>=100 掉下懸崖）
       const carA = { pos: 10, holding: false, braked: false, coasting: false, speed: 0, done: false, fell: false, distToCliff: null };
       const carB = { pos: 10, holding: false, braked: false, coasting: false, speed: 0, done: false, fell: false, distToCliff: null };
 
@@ -1160,7 +1258,6 @@
             按住加速衝向懸崖，放開後慣性滑行停下（每局 1 次煞車，越靠近懸崖越贏，衝出即負！）
           </div>
 
-          <!-- 賽道視覺區 -->
           <div class="relative p-3 rounded-2xl bg-abyss/90 border border-gold/35 space-y-3 overflow-hidden">
             <div class="absolute right-6 top-0 bottom-0 w-1 bg-rose-500/80 z-10"></div>
             <div class="absolute right-1 top-1 text-[10px] font-bold text-rose-400 z-20">懸崖</div>
@@ -1210,7 +1307,6 @@
           c.holding = true;
           c.speed = Math.max(c.speed, 0.55);
         } else if (c.holding) {
-          // 放開按鍵：啟動唯一一次煞車慣性滑行
           c.holding = false;
           c.braked = true;
           c.coasting = true;
@@ -1258,7 +1354,6 @@
           if (dotEl) dotEl.style.left = `${Math.min(94, Math.max(2, c.pos))}%`;
         });
 
-        // 判定勝負：只要有一方衝出懸崖，另一方即勝；若雙方都停穩，比誰更靠近懸崖
         if (carA.fell && !carB.fell) {
           finishRound('B', `${state.playerA} 衝出懸崖掉入深淵，${state.playerB} 穩操勝券！`);
           return;
@@ -1301,15 +1396,10 @@
 
     // 初始化
     window.addEventListener('DOMContentLoaded', () => {
+      initAuth();
       setLanguage('tc');
       renderGameSelectGrid();
     });
   </script>
 </body>
 </html>
-"""
-
-with open("aquaparty04.html", "w", encoding="utf-8") as f:
-    f.write(html_code)
-
-print("Generated aquaparty04.html successfully.")
